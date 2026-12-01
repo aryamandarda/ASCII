@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f2e9">
+<title>Marine Drive, Mumbai · ASCII No. 02</title>
+<meta name="description" content="A living character print of Mumbai’s Marine Drive, seen from Nariman Point. Explore the Queen’s Necklace, a monsoon swell and cricket under the lights.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mast"><div class="mast-inner">
+  <div class="identity"><span class="mark" aria-hidden="true">▚</span><b>ASCII</b><span class="collection">City portraits</span></div>
+  <nav aria-label="Artwork collection"><a href="../nyc/" id="nyc-link"><small>01</small> New York</a><span aria-current="page"><small>02</small> Mumbai</span></nav>
+</div></header>
+<main>
+  <header class="title-row">
+    <div><p class="edition">Artwork Nº 02</p><h1>Marine Drive<span class="period">.</span></h1></div>
+    <div class="location"><b>Mumbai, India</b><span>18°55′54″N &nbsp;72°49′23″E</span></div>
+  </header>
+  <section class="viewer" id="viewer" aria-label="Marine Drive artwork">
+    <div class="mount" id="mount"><div class="picture" id="picture">
+      <span class="tide" id="tide"></span>
+      <canvas id="art" role="img" aria-label="Animated color ASCII panorama looking north from Nariman Point. The sea curves around the left of the frame and the waterfront apartments line the right."></canvas>
+      <span class="loading" id="loading" role="status">Preparing the print…</span>
+      <button class="pin" id="stadium-pin" aria-label="Bowl a ball at Wankhede Stadium" title="Bowl a ball at Wankhede" hidden><span>Wankhede</span></button>
+    </div></div>
+    <div class="view-tools" id="view-tools" hidden>
+      <button id="detail" aria-pressed="false">Inspect characters</button>
+      <button id="exit">Exit view <span aria-hidden="true">×</span></button>
+    </div>
+    <div class="deck" aria-label="Artwork controls">
+      <button id="play" class="play"><span id="play-icon" aria-hidden="true">Ⅱ</span><span id="play-label">Pause</span></button>
+      <div class="clock"><label for="time">Mumbai time</label><div><output id="clock" for="time">18:48</output><small> IST</small></div></div>
+      <input id="time" type="range" min="0" max="1439" step="1" value="1128" aria-label="Mumbai time of day">
+      <label class="weather"><span>Weather</span><select id="weather"><option value="clear">Clear skies</option><option value="haze">Sea haze</option><option value="monsoon">Monsoon</option></select></label>
+      <button id="immerse" class="expand"><span aria-hidden="true">⛶</span> Immerse</button>
+    </div>
+  </section>
+  <section class="studies" aria-labelledby="studies-title">
+    <div class="section-heading"><h2 id="studies-title">Scene studies</h2><button id="notes" class="notes">Field notes <span aria-hidden="true">↗</span></button></div>
+    <div class="choices" role="group" aria-label="Choose a scene study">
+      <button class="study" data-study="necklace" aria-pressed="true"><img src="necklace.webp" alt=""><span><small>18:48 · Dusk</small><strong>Queen’s Necklace</strong></span><i aria-hidden="true"></i></button>
+      <button class="study" data-study="monsoon" aria-pressed="false"><img src="monsoon.webp" alt=""><span><small>15:20 · Rain</small><strong>Monsoon swell</strong></span><i aria-hidden="true"></i></button>
+      <button class="study" data-study="match" aria-pressed="false"><img src="match.webp" alt=""><span><small>20:15 · Cricket</small><strong>Match night</strong></span><i aria-hidden="true"></i></button>
+    </div>
+    <div class="annotation"><p id="caption">The promenade lights trace the bay. Tap the water to disturb their reflections.</p><button id="action">Ripple the bay <span aria-hidden="true">↗</span></button></div>
+    <p id="delivery" class="score" aria-live="polite" hidden></p>
+  </section>
+</main>
+<dialog id="field-notes" aria-labelledby="notes-title"><div class="dialog-head"><p class="edition">Artwork Nº 02</p><button id="close" aria-label="Close field notes">×</button></div>
+  <h2 id="notes-title">Field notes</h2>
+  <p>The view looks north from the Air India Building at Nariman Point. Follow the seawall past the Art Deco apartments and around Back Bay toward Chowpatty.</p>
+  <h3>Reading the water</h3><p>Streetlights cast broken gold reflections at dusk. The tide rises and falls twice in roughly a day. In the monsoon study, send a swell along the tetrapods and watch the foam meet the wall.</p>
+  <h3>A night at Wankhede</h3><p>Look for four white lights just inland, above the bend. The nearer ground on the far right is Brabourne. Play a six-ball over at Wankhede and watch the stands respond to a boundary.</p>
+  <p class="credit">Adapted from <a href="https://commons.wikimedia.org/wiki/File:Marine_Drive,_Mumbai,_India.jpg">a photograph by Arun Viswam</a> taken on 24 May 2014. The crop, skyline mask, color treatment and character prints are shared under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>. Weather, tides and cricket are simulated.</p>
+</dialog>
+<noscript>This animated print needs JavaScript. Enable it to explore Marine Drive.</noscript>
+<script src="../nyc/character-grid.js"></script>
+<script src="../nyc/character-gpu.js"></script>
+<script src="bay.js"></script><script src="scene.js"></script><script src="print.js"></script><script src="gallery.js"></script>
+</body>
+</html>

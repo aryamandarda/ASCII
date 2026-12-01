@@ -42,20 +42,21 @@ async function readVote(request) {
 export default {
   async fetch(request, env) {
     const url=new URL(request.url);
-    const artworkPrefix = '/ascii-art/nyc';
-    const artworkAPI = artworkPrefix + '/api/likes';
+    const artwork = /^\/ascii-art\/(nyc|mumbai)(?:\/|$)/.exec(url.pathname)?.[1];
+    const artworkPrefix = artwork && '/ascii-art/' + artwork;
+    const artworkAPI = '/ascii-art/nyc/api/likes';
     const legacyPrefix = '/projects/ASCII/nyc/';
     if(url.pathname.startsWith(legacyPrefix)){
-      url.pathname=artworkPrefix+'/'+url.pathname.slice(legacyPrefix.length);
+      url.pathname='/ascii-art/nyc/'+url.pathname.slice(legacyPrefix.length);
       return Response.redirect(url.toString(),308);
     }
     if (url.pathname === artworkPrefix) {
       url.pathname += '/';
       return Response.redirect(url.toString(), 308);
     }
-    if (url.pathname.startsWith(artworkPrefix + '/') && url.pathname !== artworkAPI) {
+    if (artwork && url.pathname.startsWith(artworkPrefix + '/') && url.pathname !== artworkAPI) {
       const assetURL = new URL(url);
-      assetURL.pathname = '/artworks/nyc/' + url.pathname.slice(artworkPrefix.length + 1);
+      assetURL.pathname = '/artworks/' + artwork + '/' + url.pathname.slice(artworkPrefix.length + 1);
       let response = await env.ASSETS.fetch(new Request(assetURL, request));
       if (response.headers.get('Content-Type')?.includes('text/html')) {
         response = new HTMLRewriter().on('base', {

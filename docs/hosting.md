@@ -1,6 +1,6 @@
 # Hosting under aryamandarda.com
 
-The public artwork address is **https://aryamandarda.com/ascii-art/nyc/**. The artwork remains in this repository and the `ascii-art` Worker; the personal website can be a separate project.
+The two artwork paths are **/ascii-art/nyc/** and **/ascii-art/mumbai/**. The artwork remains in this repository and the `ascii-art` Worker; the personal website can be a separate project.
 
 ## Routes
 
@@ -9,9 +9,11 @@ The Worker configuration owns only these explicit path routes:
 ```text
 aryamandarda.com/ascii-art/nyc
 aryamandarda.com/ascii-art/nyc/*
+aryamandarda.com/ascii-art/mumbai
+aryamandarda.com/ascii-art/mumbai/*
 ```
 
-The first redirects to the trailing slash. The second serves the scene, its assets, and `/ascii-art/nyc/api/likes`. Internally, artwork assets remain in `web/artworks/nyc/`; the Worker rewrites the URL and HTML base path. Old `/projects/ASCII/nyc/` links redirect to the canonical artwork path. `/api/likes/nyc` remains compatible while the root is still hosted by this Worker.
+Each bare city path redirects to its trailing slash. The Worker serves each scene and its assets from the corresponding folder under `web/artworks/`. Times Square also has a like service at `/ascii-art/nyc/api/likes`. Old `/projects/ASCII/nyc/` links redirect to the canonical artwork path. `/api/likes/nyc` remains compatible while the root is still hosted by this Worker.
 
 `workers_dev: false` and `preview_urls: false` disable the production Worker's alternative `workers.dev` addresses, including version previews. This setting belongs in source control so a later deployment does not re-enable them.
 
@@ -21,7 +23,7 @@ The domain currently has an apex Custom Domain attached to `ascii-art`. That giv
 
 1. Deploy the personal website in its separate project.
 2. Remove the apex `custom_domain` entry from this repository's `wrangler.jsonc`, move the `aryamandarda.com` apex Custom Domain/origin to the website project, and keep its DNS record proxied through Cloudflare. Removing that entry prevents later artwork deployments from claiming the homepage again.
-3. Preserve the two artwork path routes above, targeting `ascii-art`.
+3. Preserve the artwork path routes above, targeting `ascii-art`.
 4. Verify the personal homepage at `/`, the artwork and its relative assets at `/ascii-art/nyc/`, and the like counter endpoint.
 
 Cloudflare path routes take precedence over a Worker's Custom Domain on the same hostname. The artwork therefore keeps its URL while the homepage changes independently. Do not attach a Custom Domain containing a path; Custom Domains apply to the hostname, while Routes select paths.

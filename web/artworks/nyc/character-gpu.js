@@ -3,7 +3,7 @@
   // JavaScript glyph expansion is needed on this path; Canvas 2D remains the fallback.
   const vertex=`attribute vec2 position;
     void main(){gl_Position=vec4(position,0.0,1.0);}`;
-  const fragment=`precision highp float;
+  const fragment=(continuousInk)=>`precision highp float;
     uniform sampler2D scene, coverage, glyphs, peopleGlyphs;
     uniform vec2 grid, outputSize, glyphSize, atlasSize;
     float threshold(vec2 cell){
@@ -17,6 +17,13 @@
       vec2 pixel=vec2(gl_FragCoord.x,outputSize.y-gl_FragCoord.y);
       vec2 cell=floor(pixel/glyphSize),uv=(cell+0.5)/grid;
       vec3 rgb=floor(texture2D(scene,uv).rgb*255.0+0.5);
+      ${continuousInk ? `
+      float luminance=dot(rgb,vec3(.2126,.7152,.0722))/255.0;
+      float level=min(7.0,floor(pow(luminance,.8)*7.0));
+      vec2 inkUV=(vec2(0.,level)*glyphSize+mod(pixel,glyphSize))/atlasSize;
+      float amount=texture2D(glyphs,inkUV).r;
+      gl_FragColor=vec4((rgb*.83+amount*(rgb*.36+24.0))/255.0,1.0);
+      ` : `
       vec3 q=clamp(floor(rgb*7.0/255.0+(threshold(cell)+0.5)/16.0),0.0,7.0);
       float color=q.r*64.0+q.g*8.0+q.b;
       // Integer luminance keeps the CPU and GPU bins identical, including
@@ -26,9 +33,10 @@
         (l<2103085.0?(l<1674481.0?4.0:5.0):6.0);
       vec2 ink=(vec2(color,glyph)*glyphSize+mod(pixel,glyphSize))/atlasSize;
       gl_FragColor=texture2D(coverage,uv).a>180.0/255.0?texture2D(peopleGlyphs,ink):texture2D(glyphs,ink);
+      `}
     }`;
 
-  function create(){
+  function create({continuousInk=false}={}){
     if(typeof document==='undefined')return null;
     const canvas=document.createElement('canvas');
     let gl;
@@ -45,7 +53,7 @@
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
     }
     function init(){
-      const vs=shader(gl.VERTEX_SHADER,vertex),fs=shader(gl.FRAGMENT_SHADER,fragment);
+      const vs=shader(gl.VERTEX_SHADER,vertex),fs=shader(gl.FRAGMENT_SHADER,fragment(continuousInk));
       program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
       if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error('Character shader linking failed');
       gl.useProgram(program);buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);

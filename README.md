@@ -6,7 +6,7 @@
 
 Places, light, motion, and atmosphere—explored one artwork at a time.
 
-[**Explore No. 01 ↗**](https://aryamandarda.com/ascii-art/nyc/) · [Artworks](#artworks) · [Development](docs/development.md) · [How it is rendered](docs/rendering.md)
+[**No. 01 · New York ↗**](https://aryamandarda.com/ascii-art/nyc/) · [**No. 02 · Mumbai ↗**](https://aryamandarda.com/ascii-art/mumbai/) · [Artworks](#artworks) · [Development](docs/development.md) · [How it is rendered](docs/rendering.md)
 
 </div>
 
@@ -33,6 +33,18 @@ A photograph provides the architecture; a layered Canvas 2D simulation brings th
 
 Built with **vanilla JavaScript, Canvas 2D, and WebGL**. No frontend framework or compilation step. Canvas 2D composes the scene; WebGL converts it into characters, with a Canvas 2D fallback. The scene runs locally; a small Cloudflare Worker and Durable Object provide the shared like counter.
 
+### 02 · Marine Drive, Mumbai
+
+A view north from the Air India Building at Nariman Point. The broad curve of Back Bay holds three interactive studies.
+
+[![Marine Drive at dusk, rendered in characters](docs/images/marine-drive.webp)](https://aryamandarda.com/ascii-art/mumbai/)
+
+- **Queen’s Necklace** opens at 18:48 IST. The lamps follow the promenade, throwing broken reflections across the water. Tap the bay to send out rings.
+- **Monsoon swell** brings slanting rain and breakers. Send a swell along the tetrapods, or scrub the clock to see the waterline shift with the simulated tide.
+- **Match night** lights Wankhede in the middle distance. Click the stadium or choose **Bowl a ball** to play a six-ball over. Boundaries light up the stands.
+
+[**Open Marine Drive**](https://aryamandarda.com/ascii-art/mumbai/) · [Source files](web/artworks/mumbai/) · [Photograph and license](docs/third-party-notices.md#marine-drive)
+
 ## Explore Times Square
 
 Open [**aryamandarda.com/ascii-art/nyc/**](https://aryamandarda.com/ascii-art/nyc/) and select **Immerse**. Press **H** or choose **Hide controls** for an unobstructed view. On phones, the full scene fits the display; **Zoom in** lets you drag through the details.
@@ -51,7 +63,7 @@ cd ASCII
 python3 -m http.server 8000 --directory web
 ```
 
-Open [localhost:8000/artworks/nyc/](http://localhost:8000/artworks/nyc/). The artwork works without the like service.
+Open [Times Square](http://localhost:8000/artworks/nyc/) or [Marine Drive](http://localhost:8000/artworks/mumbai/). The artwork works without the like service.
 
 For the complete app, including local likes and the public URL layout, use Node.js 20 or later:
 
@@ -91,7 +103,7 @@ npm test                # Scene regressions; Node.js 20+ and FFmpeg
 npm run test:worker    # Routing and like service; run npm ci first
 ```
 
-Each artwork has its own folder under `web/artworks/`. Times Square lives in [`web/artworks/nyc/`](web/artworks/nyc/). Shared project areas are [`server/`](server/), [`tools/`](tools/), [`tests/`](tests/), and [`docs/`](docs/).
+Each artwork has its own folder under `web/artworks/`. Marine Drive lives in [`web/artworks/mumbai/`](web/artworks/mumbai/) and shares the character renderer with Times Square in [`web/artworks/nyc/`](web/artworks/nyc/). Shared project areas are [`server/`](server/), [`tools/`](tools/), [`tests/`](tests/), and [`docs/`](docs/).
 
 For a bug report, include your browser and operating-system version, viewport size, scene date and weather, and steps to reproduce it. Changes to the scene should preserve the shared clock and include a visual review as well as the relevant regression checks.
 

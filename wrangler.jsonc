@@ -15,6 +15,14 @@
     {
       "pattern": "aryamandarda.com/ascii-art/nyc/*",
       "zone_name": "aryamandarda.com"
+    },
+    {
+      "pattern": "aryamandarda.com/ascii-art/mumbai",
+      "zone_name": "aryamandarda.com"
+    },
+    {
+      "pattern": "aryamandarda.com/ascii-art/mumbai/*",
+      "zone_name": "aryamandarda.com"
     }
   ],
   "compatibility_date": "2026-11-08",

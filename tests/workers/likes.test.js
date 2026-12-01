@@ -53,3 +53,18 @@ test('both entrypoints and artwork assets remain available',async()=>{
  const state=await exports.default.fetch(base+'/api/likes');expect(state.status).toBe(200);
  expect((await state.json()).count).toBeGreaterThanOrEqual(0);
  });
+
+test('Marine Drive opens on its own route and can load its shared character renderer', async () => {
+  const base = 'https://example.com/ascii-art/mumbai';
+  const redirect = await exports.default.fetch(base, {redirect:'manual'});
+  expect(redirect.status).toBe(308);
+  expect(redirect.headers.get('location')).toBe(base + '/');
+  const page = await exports.default.fetch(base + '/');
+  expect(page.status).toBe(200);
+  expect(await page.text()).toContain('Marine Drive, Mumbai');
+  for (const [file,type] of [['back-bay.webp','image/webp'],['gallery.js','javascript'],['../nyc/character-gpu.js','javascript']]) {
+    const asset = await exports.default.fetch(new URL(file, base + '/'));
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get('content-type')).toContain(type);
+  }
+});
