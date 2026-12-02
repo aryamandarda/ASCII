@@ -4,9 +4,9 @@ window.MarineStreet = (() => {
     { hash, clamp, mix, rgb, blend } = B;
   const wrap = (n) => n - Math.floor(n);
   const trafficProfile = [
-    [0, 0.21],
-    [3, 0.075],
-    [5, 0.12],
+    [0, 0.15],
+    [3, 0.036],
+    [5, 0.083],
     [7, 0.45],
     [8.5, 0.95],
     [10, 0.97],
@@ -16,7 +16,7 @@ window.MarineStreet = (() => {
     [18.5, 1],
     [20.5, 0.84],
     [22, 0.5],
-    [24, 0.21],
+    [24, 0.15],
   ];
   function trafficAt(hour) {
     const i = trafficProfile.findIndex((p, i) => i && p[0] >= hour);
@@ -24,42 +24,87 @@ window.MarineStreet = (() => {
     return mix(a[1], b[1], (hour - a[0]) / (b[0] - a[0]));
   }
   const fleet = [
-    [76, 152, 162],
-    [216, 210, 184],
-    [216, 147, 96],
-    [132, 152, 166],
-    [220, 197, 145],
-    [134, 125, 156],
+    [84, 105, 111],
+    [197, 198, 186],
+    [133, 106, 97],
+    [136, 147, 149],
+    [179, 182, 177],
+    [83, 83, 92],
   ];
-  function vehicles(seconds, minutes, weekend) {
-    const hour = minutes / 60,
-      load = trafficAt(hour) * (weekend && hour < 12 ? 0.68 : 1),
-      cars = [];
-    for (let lane = 0; lane < 6; lane++) {
+  // One unit of route time is one minute on the gallery clock. Integrate the
+  // speed curve so changing demand cannot displace a car already on the road.
+  const knots = trafficProfile.map(([hour, demand]) => [hour * 60, 1.22 - 0.52 * demand]);
+  const distance = [0];
+  for (let i = 1; i < knots.length; i++) {
+    const [start, a] = knots[i - 1],
+      [end, b] = knots[i];
+    distance.push(distance[i - 1] + ((end - start) * (a + b)) / 2);
+  }
+  const dayDistance = distance[distance.length - 1];
+  function integratedSpeed(minute) {
+    const i = knots.findIndex(([end], i) => i > 0 && end >= minute);
+    const [start, a] = knots[i - 1],
+      [end, b] = knots[i];
+    const elapsed = minute - start;
+    return distance[i - 1] + elapsed * (a + (0.5 * (b - a) * elapsed) / (end - start));
+  }
+  function minuteAtDistance(value) {
+    const day = Math.floor(value / dayDistance);
+    const local = value - day * dayDistance;
+    const i = distance.findIndex((end, i) => i && end >= local);
+    const [start, a] = knots[i - 1],
+      [end, b] = knots[i];
+    const stretch = local - distance[i - 1];
+    const slope = (b - a) / (end - start);
+    return start + (2 * stretch) / (a + Math.sqrt(a * a + 2 * slope * stretch)) + day * 1440;
+  }
+  const offsets = [42, 57, 72, 92, 107, 121];
+  function vehicles(day, minutes, weekend) {
+    const routeClock = day * dayDistance + integratedSpeed(minutes);
+    const currentDow = (((day + 4) % 7) + 7) % 7;
+    const cars = [];
+    for (let lane = 0; lane < offsets.length; lane++) {
       const direction = lane < 3 ? -1 : 1;
-      const inward = lane >= 3;
-      const bias =
-        hour >= 7 && hour < 11 ? (inward ? 1 : 0.79) : hour >= 17 && hour < 21 ? (inward ? 0.83 : 1) : 1;
-      const speed = (1.08 - 0.38 * load) * (1 + (lane % 3) * 0.11);
-      for (let slot = 0; slot < 26; slot++) {
-        const id = lane * 26 + slot;
+      const rate = 0.0136 * (1 + (lane % 3) * 0.095);
+      const slots = 23;
+      const cursor = routeClock * rate * slots + lane * 0.381;
+      for (let n = Math.floor(cursor) - slots; n <= Math.floor(cursor); n++) {
+        const id = n * 6 + lane;
+        const departure = n + 0.08 + hash(id, 88) * 0.46;
+        const traveled = (cursor - departure) / slots;
+        if (traveled < 0 || traveled >= 1) continue;
+        const start = minuteAtDistance((departure - lane * 0.381) / (rate * slots));
+        const birthDay = Math.floor(start / 1440);
+        const hour = (start - birthDay * 1440) / 60;
+        const dow = (currentDow + birthDay - day + 7) % 7;
+        const off = birthDay === day ? weekend : dow === 0 || dow === 6;
+        const load = trafficAt(hour) * (off && hour < 12 ? 0.62 : 1);
+        const bias =
+          hour >= 7 && hour < 11
+            ? direction > 0
+              ? 1
+              : 0.72
+            : hour >= 17 && hour < 21
+              ? direction > 0
+                ? 0.78
+                : 1
+              : 1;
         if (hash(id, 18) > load * bias) continue;
-        const p = wrap(
-          (slot + hash(id, 88) * 0.7) / 26 + direction * seconds * 0.0125 * speed + lane * 0.125,
-        );
-        const y = 224 + 448 * p ** 2.22,
-          scale = C.scaleAt(y);
-        const bus = (lane === 0 || lane === 5) && slot % 8 === 2;
-        const offset = [42, 57, 72, 92, 107, 121][lane];
+        const p = direction > 0 ? traveled : 1 - traveled;
+        const y = 223 + 401 * p ** 2.05;
+        const scale = C.scaleAt(y),
+          offset = offsets[lane];
+        const bus = (lane === 0 || lane === 5) && hash(id, 24) < 0.105;
         cars.push({
           id,
+          lane,
           direction,
           x: C.streetX(y, offset),
           y,
           scale,
           bus,
           offset,
-          taxi: !bus && id % 3 === 0,
+          taxi: !bus && hash(id, 33) < 0.31,
         });
       }
     }
@@ -73,9 +118,9 @@ window.MarineStreet = (() => {
     g.fillStyle = p;
     g.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
-  function car(g, c, L) {
-    const { x, y, offset, direction, scale: s, id, bus, taxi } = c;
-    if (y > 640) return;
+  // A common footprint for the body, lights and road-clearance checks.
+  function vehicleProjection(c) {
+    const { x, y, offset, direction, scale: s, bus } = c;
     const tangent = C.streetX(y + 2, offset) - C.streetX(y - 2, offset),
       norm = Math.hypot(tangent, 4);
     const ux = (tangent / norm) * direction,
@@ -83,12 +128,14 @@ window.MarineStreet = (() => {
       vx = -uy,
       vy = ux;
     const len = (bus ? 21 : 9) * s + 1,
-      wid = (bus ? 7.8 : 5.1) * s + 0.45,
+      wid = Math.min((bus ? 7.8 : 5.1) * s + 0.35, (10.6 * s * 4) / norm),
       h = (bus ? 5.3 : 2.1) * s;
-    const at = (a, b, z = 0) => [
-      x + ux * a * len + vx * b * wid,
-      y + uy * a * len + vy * b * wid * 0.73 - z * h,
-    ];
+    return (a, b, z = 0) => [x + ux * a * len + vx * b * wid, y + uy * a * len + vy * b * wid * 0.73 - z * h];
+  }
+  function car(g, c, L) {
+    const { y, scale: s, id, bus, taxi } = c;
+    if (y > BackBay.top + BackBay.height + 22) return;
+    const at = vehicleProjection(c);
     const face = (pts, col) =>
       C.poly(
         g,
@@ -109,7 +156,7 @@ window.MarineStreet = (() => {
       );
       g.restore();
     }
-    const body = bus ? [195, 55, 48] : taxi ? [38, 48, 54] : fleet[id % 6];
+    const body = bus ? [195, 55, 48] : taxi ? [38, 48, 54] : fleet[Math.floor(hash(id, 61) * fleet.length)];
     face(
       [
         [-0.5, -0.5, 0],
@@ -135,7 +182,7 @@ window.MarineStreet = (() => {
         [0.36, 0.43, 0.93],
         [-0.4, 0.43, 0.93],
       ],
-      bus ? '#cf9277' : taxi ? '#efc155' : C.material(body, L, 1.35),
+      bus ? C.material([169, 105, 88], L) : taxi ? C.material([207, 166, 76], L) : C.material(body, L, 1.35),
     );
     face(
       [
@@ -144,7 +191,7 @@ window.MarineStreet = (() => {
         [0.37, 0.41, 0.8],
         [0.16, 0.41, 1],
       ],
-      '#709797',
+      C.material([107, 133, 137], L),
     );
     if (bus)
       for (let i = 0; i < 6; i++) {
@@ -255,5 +302,5 @@ window.MarineStreet = (() => {
       if (L.wet && i % 3 !== 0) C.ellipse(g, x, y - 6 * s, 3.2 * s, 1.7 * s, clothes[(i + 3) % 6]);
     }
   }
-  return { vehicles, car, necklace, walkers, lampGlow, lamps, trafficAt };
+  return { vehicles, vehicleProjection, car, necklace, walkers, lampGlow, lamps, trafficAt };
 })();

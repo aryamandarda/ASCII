@@ -13,8 +13,10 @@ window.createMarineScene = function (columns, rows) {
   }
   const scene = canvas(columns, rows),
     g = scene.getContext('2d', { willReadFrequently: true });
-  const city = canvas(1000, 562),
+  const city = canvas(B.width, B.height),
     cg = city.getContext('2d'),
+    buildings = canvas(B.width, B.height),
+    bg = buildings.getContext('2d'),
     field = g.createImageData(columns, rows);
   const grain = new Float32Array(512 * 96),
     sea = [],
@@ -36,31 +38,34 @@ window.createMarineScene = function (columns, rows) {
         y = B.top + ((j + 0.5) * B.height) / rows,
         k = (j * columns + i) * 4;
       field.data[k + 3] = 255;
-      if (y < 208) continue;
-      const d = clamp((y - 208) / 409),
-        v = Math.log(1 + Math.max(0, y - 204) / 27),
-        s = 0.32 + d * 0.68;
-      const grain = noise(x / 37, y / 19),
-        warp = noise(x / 105, y / 46);
+      if (y < 209 || x > B.interpolate(B.coast, Math.max(213, y), 1) + 4) continue;
+      const d = clamp((y - 210) / 355),
+        depth = 0.04 + d * 0.96;
+      // Criss-crossing capillary waves break up the long swells. Project each
+      // octave into the bay and decorrelate the crests in separate wind patches.
+      const u = x / (8 + 24 * depth),
+        v = Math.log1p((y - 207) / 27) * 16;
+      const chop = noise(u * 0.81, v * 0.86),
+        fetch = noise(u * 0.24, v * 0.23);
       const phases = [
-        v * 24 + x * 0.009 + 1.8 * warp,
-        v * 64 - x * 0.014 + 1.8 * grain,
-        v * 147 + (x * 0.043) / s + 3 * warp,
-        v * 302 - (x * 0.068) / s + 3.2 * grain,
+        v * 3.8 + u * 1.65 + fetch * 7 + chop * 3,
+        v * 8.3 - u * 2.3 + chop * 5 + noise(u * 1.8, v) * 2.8,
+        v * 14.2 + u * 5.2 + noise(u * 1.63, v * 2.32) * 6,
+        v * 20.3 - u * 7.2 + noise(u * 3.1, v * 1.66) * 7.5,
       ];
       sea.push({
         k,
         x,
         y,
         d,
-        s,
-        grain,
+        fetch,
+        chop,
         shore: B.interpolate(B.coast, Math.max(y, 213), 1) - x,
         sin: phases.map(Math.sin),
         cos: phases.map(Math.cos),
       });
     }
-  const skyRows = Math.min(rows, Math.ceil(((238 - B.top) * rows) / B.height));
+  const skyRows = Math.min(rows, Math.ceil(((247 - B.top) * rows) / B.height));
   function paintAtmosphere(st, L) {
     const D = field.data,
       time = st.seconds,
@@ -81,7 +86,8 @@ window.createMarineScene = function (columns, rows) {
         const rim = clamp(1 - Math.abs(f - (0.67 - coverage * 0.21)) * 19) * L.warm * (1 - coverage * 0.6);
         const glow = clamp(1 - Math.abs(x - 0.12) * 1.5) * L.warm * 0.24;
         for (let c = 0; c < 3; c++) {
-          const clear = mix(row[c], horizon[c], glow);
+          const aerial = clamp((y - 134) / 78) * (0.18 + 0.36 * (1 - x));
+          const clear = mix(mix(row[c], horizon[c], glow), horizon[c], aerial);
           const mass = mix(upper[c] * 0.55, horizon[c] * 0.7, a * 0.55);
           D[k + c] = mix(clear, mass, cloud * (0.65 + coverage * 0.31)) + rim * [34, 20, 12][c];
         }
@@ -99,20 +105,24 @@ window.createMarineScene = function (columns, rows) {
         U = p.sin[1] * a[1] + p.cos[1] * b[1];
       const V = p.sin[2] * a[2] + p.cos[2] * b[2],
         W = p.sin[3] * a[3] + p.cos[3] * b[3];
-      const slope = A * 0.19 + U * 0.24 + V * 0.36 + W * 0.21;
-      const gleam = clamp((slope - 0.14) * 1.65),
-        frost = clamp((slope - 0.64) * (L.wet ? 7 : 3.2));
-      const distance = Math.max(0, p.shore);
-      const near = clamp(1 - distance / (14 + p.d * 105)),
-        beach = near * near * night;
-      const glare = clamp(1 - Math.abs((p.x - 101) / (105 + p.d * 280))) * L.warm;
-      const mirror = gleam * (0.16 + 0.45 * glare + 0.18 * p.grain);
-      const necklace = beach * clamp((U + V * 0.5 + 0.25) * 0.72) * (0.62 + 0.35 * p.grain);
+      const slope = A * 0.21 + U * 0.3 + V * 0.3 + W * 0.19;
+      const glare = clamp(1 - Math.abs(p.x - 64) / (142 + p.d * 245)) * L.warm;
+      const rough = 0.55 + 0.72 * p.fetch;
+      const spark = clamp((slope - 0.58) * 2.3) * rough * (0.2 + 0.8 * glare);
+      const shore = clamp(1 - Math.max(0, p.shore) / (8 + p.d * 44));
+      const necklace = shore * shore * night * clamp(U * 0.54 + V * 0.35 + 0.16) * (0.2 + 0.53 * p.fetch);
       for (let c = 0; c < 3; c++) {
-        const flat = mix(water[c], glints[c], 0.1 + 0.23 * (1 - p.d) + 0.17 * slope);
-        let color = mix(flat, mix(glints[c], horizon[c], glare * 0.83), mirror);
-        color = mix(color, [255, 164, 81][c], necklace * 0.72);
-        D[p.k + c] = mix(color, [209, 224, 210][c], frost * (L.wet ? 0.58 : 0.25));
+        const reflected = mix(glints[c], horizon[c], 0.27 + glare * 0.38);
+        const value = clamp(
+          0.18 +
+            0.23 * (1 - p.d) +
+            glare * 0.11 +
+            rough * slope * (0.073 + 0.06 * p.d) +
+            (p.chop - 0.5) * 0.09,
+        );
+        let col = mix(water[c], reflected, value);
+        col = mix(col, reflected, spark * (L.wet ? 0.32 : 0.5));
+        D[p.k + c] = mix(col, [234, 165, 104][c], necklace * 0.62);
       }
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -129,6 +139,7 @@ window.createMarineScene = function (columns, rows) {
     g.save();
     g.translate(x, y);
     g.rotate(-0.19 - (1 - p) * 0.23);
+    g.scale(0.57, 0.57);
     // Wakes widen and break into independent crests as they leave the transom.
     for (let k = 1; k < 19; k++)
       for (const side of [-1, 1]) {
@@ -173,7 +184,7 @@ window.createMarineScene = function (columns, rows) {
       '#e9be83',
       Math.max(0.9, 1.6 * s),
     );
-    g.fillStyle = i ? '#75bcc1' : '#ebbc72';
+    g.fillStyle = C.material(i ? [116, 147, 147] : [170, 147, 119], L);
     g.fillRect(-7 * s, -7 * s, 13 * s, 4.5 * s);
     g.fillStyle = '#345664';
     g.fillRect(-4 * s, -6 * s, 6 * s, 2.5 * s);
@@ -214,33 +225,30 @@ window.createMarineScene = function (columns, rows) {
     g.save();
     g.clip(B.seaPath);
     const tide = B.tideAt(st.totalMinutes).height;
-    for (let row = 0; row < 7; row++) {
-      g.beginPath();
-      let pen = false;
-      for (let y = 246; y < 628; y += 3.2) {
-        const d = (y - 215) / 406,
-          travel = t * (L.wet ? 0.25 : 0.16) + row / 7 + y * 0.0026;
-        const phase = travel - Math.floor(travel),
-          pulse = surge ? clamp(1 - Math.abs(age - (618 - y) * 0.013) / 1.45) : 0;
-        const x =
-          B.interpolate(B.coast, y, 1) -
-          (1 - phase) * (5 + d * (L.wet ? 84 : 40)) +
-          (tide - 0.5) * 10 * d +
-          Math.sin(y * 0.065 + t * 0.6) * d * 2;
-        const visible =
-          Math.sin(y * 0.054 + row * 2.4 + t * 0.8) + 0.65 * Math.sin(y * 0.128 - row) >
-          (L.wet ? -0.49 : 0.0);
-        if (visible && pen) g.lineTo(x, y);
-        else g.moveTo(x, y);
-        pen = visible;
-        if (pulse > 0.63) {
-          g.moveTo(x - 3 * d, y - 1);
-          g.lineTo(x + d, y + 2);
-        }
+    // Each breaker occupies a short, irregular section of shore. Its crest
+    // gathers, folds and dissolves on the rocks independently of its neighbors.
+    for (let i = 0; i < (L.wet ? 126 : 70); i++) {
+      const center = 247 + hash(i, 104) * 329,
+        depth = clamp((center - 213) / 350);
+      const period = 3.8 + hash(i, 23) * 4.7;
+      const cycle = t / period + hash(i, 30),
+        phase = cycle - Math.floor(cycle);
+      const reach = (3 + depth * (L.wet ? 38 : 19)) * (0.5 + hash(i, 73) * 0.7);
+      const focus = surge ? clamp(1 - Math.abs(age - (564 - center) * 0.013) / 1.1) : 0;
+      const opacity = Math.sin(phase * Math.PI) ** 1.1 * (0.09 + (L.wet ? 0.54 : 0.27) + focus * 0.32);
+      const span = (2 + depth * (L.wet ? 15 : 10)) * (0.45 + hash(i, 86));
+      const edgeAt = (y) => B.interpolate(B.coast, y, 1) - (1 - phase) * reach + (tide - 0.5) * depth * 4;
+      for (let j = 0; j < 7; j++) {
+        const y = center + (j / 6 - 0.5) * span;
+        const drift = depth * (Math.sin(j * 0.92 + i + phase * 3.4) * 1.5 + (j - 3) ** 2 * 0.16);
+        const x = edgeAt(y) + drift;
+        g.strokeStyle = 'rgba(210,223,213,' + opacity * (0.32 + 0.68 * hash(i, j)) + ')';
+        g.lineWidth = (0.45 + depth * (L.wet ? 1.9 : 1)) * (0.4 + 0.8 * hash(j, i));
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(edgeAt(y + span / 9) + drift + 0.5 * depth, y + span / 9);
+        g.stroke();
       }
-      g.strokeStyle = L.wet ? 'rgba(205,228,219,.67)' : 'rgba(179,216,209,.42)';
-      g.lineWidth = (L.wet ? 2.2 : 1.2) + (surge ? 1.8 : 0);
-      g.stroke();
     }
     // Individual lanterns cast longer gold paths at grazing angles. Each path
     // breaks across several moving wave faces, with the open water between.
@@ -251,10 +259,10 @@ window.createMarineScene = function (columns, rows) {
         for (let j = 0; j < 17; j++) {
           const f = (j + 0.7) / 17,
             swing = Math.sin(t * 1.6 - j * 0.86 + i * 3.7);
-          const xx = edge - 2 - (5 + s * 95) * f + swing * (2 + f * 3) * s,
+          const xx = edge - 2 - (5 + s * 54) * f + swing * (2 + f * 3) * s,
             yy = y + (4 + 19 * s) * f;
           g.fillStyle = j % 4 ? '#ffa956' : '#ffe8a2';
-          g.globalAlpha = L.lights * (1 - f) * (0.54 + 0.34 * Math.sin(i * 2.7 + t - j * 0.38) ** 2);
+          g.globalAlpha = L.lights * (1 - f) * (0.23 + 0.6 * Math.sin(i * 2.7 + t - j * 0.38) ** 4);
           g.fillRect(xx, yy, 1.6 + s * (3.1 + f * 5.5), 0.83 + 1.35 * s);
         }
       }
@@ -325,27 +333,35 @@ window.createMarineScene = function (columns, rows) {
     const key = [Math.floor(st.totalMinutes / 2), st.weather, st.sky, st.match].join('/');
     if (key !== plateKey) {
       cg.setTransform(1, 0, 0, 1, 0, 0);
-      cg.clearRect(0, 0, 1000, 562);
+      cg.clearRect(0, 0, B.width, B.height);
+      bg.setTransform(1, 0, 0, 1, 0, 0);
+      bg.clearRect(0, 0, B.width, B.height);
+      bg.translate(0, -B.top);
       cg.translate(0, -B.top);
-      C.land(cg, L, st.minutes, st.match);
+      C.land(cg, L);
+      C.foreground(bg, L, st.minutes, st.match);
       plateKey = key;
     }
     g.drawImage(city, 0, B.top);
     breaking(st, L);
-    const cars = S.vehicles(t, st.minutes, st.weekend);
-    for (const car of cars) S.car(g, car, L);
+    const cars = S.vehicles(st.localDay, st.minutes, st.weekend);
+    for (const car of cars) {
+      g.globalAlpha = B.smooth((car.y - 223) / 32);
+      S.car(g, car, L);
+    }
+    g.globalAlpha = 1;
     S.walkers(g, L, t, st.minutes);
     S.necklace(g, L);
+    g.drawImage(buildings, 0, B.top);
     if (st.match) {
       const age = st.delivery == null ? -1 : t - st.delivery,
         cheer = age >= 0 && age < 4 ? Math.sin((age / 4) * Math.PI) * (st.boundary ? 1 : 0.2) : 0;
-      for (const [x, y] of [
-        [718, 227],
-        [740, 220],
-        [794, 220],
-        [814, 230],
-      ])
-        S.lampGlow(g, x, y, 9 + 5 * cheer, '213,255,220', 0.93);
+      for (const [x, y] of C.floodlights) {
+        S.lampGlow(g, x, y, 12 + 3 * cheer, '200,225,196', 0.38);
+        S.lampGlow(g, x, y, 4 + 2 * cheer, '234,246,214', 0.85);
+        g.fillStyle = '#f4f4d6';
+        g.fillRect(x - 2.1, y - 0.65, 4.2, 1.15);
+      }
       if (cheer > 0)
         for (let i = 0; i < 38; i++) {
           const a = (i / 38) * tau;

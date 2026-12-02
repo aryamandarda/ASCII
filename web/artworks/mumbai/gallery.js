@@ -109,6 +109,7 @@
     const matchEvening = weekend || (month >= 3 && month <= 5 && localDay % 3 === 0);
     const match = (overrideMatch === date || matchEvening) && m >= set - 7 && m < 23 * 60;
     return {
+      localDay,
       minutes: m,
       totalMinutes: epoch / minuteMs,
       seconds: epoch / minuteMs,
@@ -342,11 +343,12 @@
     }
     down = null;
     const box = art.getBoundingClientRect(),
-      layout = SceneView.layout(box.width, box.height, SceneView.mode() === 'cover', 1000, 562);
+      layout = SceneView.layout(box.width, box.height, SceneView.mode() === 'cover', B.width, B.height);
     const pos = (art.style.objectPosition || '50% 50%').split(' ').map(parseFloat);
     const x = ((e.clientX - box.left - ((box.width - layout.width) * pos[0]) / 100) * 1000) / layout.width;
     const y =
-      B.top + ((e.clientY - box.top - ((box.height - layout.height) * pos[1]) / 100) * 562) / layout.height;
+      B.top +
+      ((e.clientY - box.top - ((box.height - layout.height) * pos[1]) / 100) * B.height) / layout.height;
     if (x < 0 || x > 1000 || y < B.top || y > B.top + B.height) return;
     if (Math.abs(x - 767) < 58 && Math.abs(y - 240) < 14) interact('match');
     else if (y > 259 && Math.abs(B.interpolate(B.coast, y, 1) - x) < 20 * MarineCity.scaleAt(y) + 3)

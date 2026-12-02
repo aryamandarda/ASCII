@@ -1,8 +1,8 @@
 // Coordinates follow the photograph at 1000 px wide, before cropping the upper sky.
 window.BackBay = (() => {
   const width = 1000,
-    top = 55,
-    height = 562;
+    top = 64,
+    height = 500;
   const clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n));
   const mix = (a, b, k) => a + (b - a) * k;
   const blend = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
@@ -111,9 +111,9 @@ window.BackBay = (() => {
     [0, '111831 34365a 102439 355174 101826 343549 826b70', 1],
     [310, '191e3d 534669 152b41 514f71 182033 40415a 94747c', 1],
     [380, '686b9c f4b797 355569 b6a5a5 272d3d 79707a dac3a8', 0.36],
-    [460, '85bad0 f4d7b1 376976 a7c6c4 253836 9a9281 ebd6ad', 0],
-    [760, '66abc5 cbdcce 39757d b1d3cc 273f40 a6a390 f6e4b8', 0],
-    [1020, '7998b5 ffd19d 326776 c9b19b 303d4a 9a8276 f9d6a8', 0],
+    [460, '85bad0 f4d7b1 405f70 b9c5c3 253836 9a9281 ebd6ad', 0],
+    [760, '66abc5 cbdcce 496579 b9c8ca 273f40 a6a390 f6e4b8', 0],
+    [1020, '7998b5 ffd19d 445d70 c8b9a9 303d4a 9a8276 f9d6a8', 0],
     [1090, '8677a3 ffac72 32556a cba49d 272c41 947878 fad09c', 0.28],
     [1128, '605786 ff976c 293e5d b38a98 161e32 66566b e2a58b', 0.93],
     [1160, '30385c b26c7d 1f3553 8f7490 151c2d 454355 b9938c', 1],

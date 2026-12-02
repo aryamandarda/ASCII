@@ -8,10 +8,12 @@
   const viewBox=fill=>layout(surface.clientWidth,surface.clientHeight,fill,Number(art.dataset?.sceneWidth)||1280,Number(art.dataset?.sceneHeight)||854);
   const mobile=matchMedia('(max-width: 600px), (max-width: 1000px) and (max-height: 600px)');
   let active=false,fill=false,x=.5,y=.5,drag=null,hintTimer,onResize=()=>{},landscape=innerWidth>innerHeight;
+  const zoomStartX=clamp(Number(art.dataset?.zoomStartX ?? .5),0,1);
+  let firstZoom=true;
   const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
   const fullscreen=()=>document.fullscreenElement||document.webkitFullscreenElement;
   function update(){
-    const nextLandscape=innerWidth>innerHeight;if(nextLandscape!==landscape){fill=false;x=y=.5;landscape=nextLandscape}
+    const nextLandscape=innerWidth>innerHeight;if(nextLandscape!==landscape){fill=false;x=y=.5;firstZoom=true;landscape=nextLandscape}
     const expanded=active&&mobile.matches&&fill;
     document.body.classList.toggle('mobile-view',mobile.matches);
     document.body.classList.toggle('scene-fill',expanded);
@@ -32,7 +34,7 @@
   api.leave=()=>{active=false;fill=false;drag=null;clearTimeout(hintTimer);hint.hidden=true;update()};
   api.mode=()=>active&&mobile.matches&&fill?'cover':'contain';
   api.compact=()=>viewBox(api.mode()==='cover').width<1920;
-  fit.onclick=()=>{fill=!fill;update();if(fill){hint.hidden=false;hint.textContent='Drag to explore';clearTimeout(hintTimer);hintTimer=setTimeout(()=>{hint.hidden=true},5000)}};
+  fit.onclick=()=>{fill=!fill;if(fill&&firstZoom){x=zoomStartX;firstZoom=false}update();if(fill){hint.hidden=false;hint.textContent='Drag to explore';clearTimeout(hintTimer);hintTimer=setTimeout(()=>{hint.hidden=true},5000)}};
   full.onclick=()=>{if(fullscreen()){const exit=document.exitFullscreen||document.webkitExitFullscreen;try{Promise.resolve(exit.call(document)).catch(()=>{})}catch{}}else api.requestFullscreen()};
   surface.addEventListener('pointerdown',e=>{if(api.mode()!=='cover'||!e.isPrimary||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};surface.setPointerCapture(e.pointerId)});
   surface.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const box=viewBox(true);x=pan(x,e.clientX-drag.x,box.overflowX);y=pan(y,e.clientY-drag.y,box.overflowY);drag.x=e.clientX;drag.y=e.clientY;art.style.objectPosition=`${x*100}% ${y*100}%`});

@@ -53,3 +53,11 @@ The contents of `.openai` belong to the private ChatGPT preview and are intentio
 ## Media
 
 The current renderer uses the included image sheets for deterministic billboard animation. Original motion clips and preparation scripts are retained for reproducibility. Run the preparation scripts only when changing the creatives. Media credit and SunCalc's license are retained with the artwork.
+
+## Reviewing a Marine Drive revision
+
+Compare the opening frame with the first Mumbai print and Times Square at the same display width. Inspect the nearest rounded apartment block, the clipped Brabourne grandstand and the distant roofline at full size. The foreground balconies should resolve into deep openings and sunlit bands. The towers on the far bank should retain their individual silhouettes through the haze.
+
+Play at normal speed and follow one red bus through the bend. Inspect several successive frames where it passes a tree or a car in the next lane. Scrub between 03:00, 09:00 and 18:30 IST to compare gaps and direction. Review clear daylight, monsoon surf and match night on a phone as well as a desktop. Repeat the affected view after a visual change.
+
+The Marine Drive tests exercise the same travel clock and body outlines used to draw each car. They check movement through midnight and weekday changes, vehicles entering and leaving the road, and clearance across lanes.
