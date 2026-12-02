@@ -1,268 +1,392 @@
 (() => {
-  const el = (id) => document.getElementById(id);
-  const art = el('art'),
-    controls = el('time'),
-    weather = el('weather');
+  const el = (id) => document.getElementById(id),
+    art = el('art'),
+    ambient = el('ambient').getContext('2d');
+  const B = BackBay,
+    minuteMs = 60000,
+    dayMs = 86400000,
+    ist = 330 * minuteMs;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const studies = {
-    necklace: {
-      minute: 1128,
-      weather: 'clear',
-      action: 'Ripple the bay',
-      caption: 'The promenade lights trace the bay. Tap the water to disturb their reflections.',
-    },
-    monsoon: {
-      minute: 920,
-      weather: 'monsoon',
-      action: 'Send a swell',
-      caption: 'A southwest squall pushes white water against the tetrapods. Send a swell along the seawall.',
-    },
-    match: {
-      minute: 1215,
-      weather: 'clear',
-      action: 'Bowl a ball',
-      caption: 'Four floodlights pick out Wankhede behind the seafront apartments. Bowl a six-ball over.',
-    },
-  };
-  const state = {
-    study: 'necklace',
-    minutes: 1128,
-    seconds: 0,
-    weather: 'clear',
-    playing: !reduced.matches,
-    match: false,
-    surge: -1,
-    delivery: -1,
-  };
-  const fmt = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  const studyButtons = [...document.querySelectorAll('[data-study]')];
-  const overs = [
-    [1, 0, 4, 2, 0, 6],
-    [0, 2, 1, 4, 1, 0],
-    [4, 1, 0, 2, 6, 1],
-  ];
-  let over = 0;
-  let balls = 0,
-    runs = 0,
-    scene,
-    print,
-    request = 0,
-    last = 0,
-    dirty = true,
-    timeLabel = '';
-  function speakScore() {
-    el('delivery').hidden = !state.match;
-    if (!state.match) return;
-    const latest = overs[over][balls - 1];
-    const call =
-      balls === 0
-        ? 'Ready for the first ball'
-        : latest === 6
-          ? 'Six!'
-          : latest === 4
-            ? 'Four!'
-            : latest === 0
-              ? 'Dot ball'
-              : latest === 1
-                ? 'One run'
-                : 'Two runs';
-    el('delivery').textContent =
-      'Wankhede  ·  ' +
-      (balls === 6 ? 'Over complete' : balls + ' / 6 balls') +
-      '  ·  ' +
-      runs +
-      ' runs  ·  ' +
-      call;
-    const next = balls === 6 ? 'Start a new over' : 'Bowl a ball';
-    el('action').firstChild.textContent = next + ' ';
-    el('stadium-pin').setAttribute('aria-label', next + ' at Wankhede Stadium');
-    el('stadium-pin').title = next + ' at Wankhede';
-  }
-  function updateUI() {
-    const minutes = Math.floor(state.minutes) % 1440;
-    const label = fmt(minutes);
-    if (label !== timeLabel) {
-      timeLabel = label;
-      controls.value = minutes;
-      el('clock').value = label;
-      controls.setAttribute('aria-valuetext', label + ' Indian Standard Time');
-      controls.style.setProperty('--progress', (minutes / 1439) * 100 + '%');
-      const tide = BackBay.tideAt(state.minutes);
-      el('tide').textContent = tide.rising ? 'Rising tide' : 'Falling tide';
+  const dateAt = (epoch) => new Date(epoch + ist).toISOString().slice(0, 10);
+  const midnight = (date) => Date.parse(date + 'T00:00:00+05:30');
+  const minutesAt = (epoch) => ((((epoch + ist) % dayMs) + dayMs) % dayMs) / minuteMs;
+  const dateFormat = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const timeFormat = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  let solarDate = '',
+    sun;
+  function events(date) {
+    if (date !== solarDate) {
+      const e = SunCalc.getTimes(new Date(midnight(date) + 720 * minuteMs), 18.932, 72.823);
+      solarDate = date;
+      sun = { rise: minutesAt(+e.sunrise), set: minutesAt(+e.sunset) };
     }
-    const play = state.playing ? 'Pause' : 'Play';
-    el('play-label').textContent = play;
-    el('play-icon').textContent = state.playing ? 'Ⅱ' : '▶';
-    el('play').setAttribute('aria-label', play + ' animation');
+    return sun;
   }
-  function paint() {
-    if (!scene) return;
-    print(scene.draw(state));
-    updateUI();
-    dirty = false;
+  const today = dateAt(Date.now());
+  // Open at the first lights on today's promenade; the date and transport work in IST.
+  let epoch = midnight(today) + (events(today).set + 10) * minuteMs;
+  let speed = 1,
+    direction = 1,
+    playing = !reduced.matches,
+    immersed = false,
+    hiddenControls = false;
+  let weatherMode = 'natural',
+    sky = 'coral',
+    overrideMatch = null,
+    surge = null,
+    delivery = null,
+    balls = 0,
+    boundary = false;
+  let last = null,
+    shownMinute = null,
+    raf = 0,
+    frame = 0,
+    lastAmbient = 0;
+  const columns = innerWidth < 600 ? 450 : 720,
+    rows = Math.round(((columns * B.height) / B.width) * 0.6);
+  const city = createMarineScene(columns, rows),
+    print = createMarinePrint(art, columns, rows);
+  const palette = {
+    gold: [255, 198, 108],
+    coral: [252, 142, 110],
+    rose: [246, 165, 191],
+    violet: [193, 147, 214],
+  };
+  function conditions() {
+    const date = dateAt(epoch),
+      m = minutesAt(epoch),
+      { rise, set } = events(date),
+      d = new Date(epoch + ist),
+      month = d.getUTCMonth() + 1;
+    const localDay = Math.floor((epoch + ist) / dayMs),
+      wetSeason = month >= 6 && month <= 9;
+    const weatherRoll = B.noise(localDay * 0.72, m / 490);
+    const weather =
+      weatherMode === 'natural'
+        ? wetSeason && weatherRoll > 0.47
+          ? 'monsoon'
+          : weatherRoll > 0.77
+            ? 'overcast'
+            : weatherRoll > 0.55
+              ? 'passing'
+              : 'clear'
+        : weatherMode;
+    const cloud = { clear: 0.18, passing: 0.48, overcast: 0.85, rain: 0.91, monsoon: 0.98 }[weather];
+    // Remap the artistic palette knots onto this date's actual sunrise and sunset.
+    const knots = [
+      [0, 0],
+      [rise, 380],
+      [(rise + set) / 2, 760],
+      [set, 1114],
+      [1440, 1440],
+    ];
+    const i = knots.findIndex((v, i) => i && m <= v[0]);
+    const a = knots[i - 1],
+      b = knots[i],
+      solarMinute = B.mix(a[1], b[1], (m - a[0]) / (b[0] - a[0]));
+    const L = B.lightAt(solarMinute, weather === 'rain' ? 'monsoon' : weather);
+    L.warm = Math.max(0, 1 - Math.min(Math.abs(m - set), Math.abs(m - rise)) / 77) * (1 - 0.68 * cloud);
+    L.dark = B.clamp(Math.max((rise - m) / 70, (m - set) / 75));
+    L.colors[1] = B.blend(L.colors[1], palette[sky], L.warm * (sky === 'coral' ? 0.16 : 0.73));
+    if (weather === 'overcast' || weather === 'passing')
+      L.colors = L.colors.map((v, j) =>
+        B.blend(
+          v,
+          [112, 133, 145].map((n) => n * (1 - 0.7 * L.dark)),
+          cloud * (j < 2 ? 0.51 : 0.21),
+        ),
+      );
+    const weekend = d.getUTCDay() === 0 || d.getUTCDay() === 6;
+    const matchEvening = weekend || (month >= 3 && month <= 5 && localDay % 3 === 0);
+    const match = (overrideMatch === date || matchEvening) && m >= set - 7 && m < 23 * 60;
+    return {
+      minutes: m,
+      totalMinutes: epoch / minuteMs,
+      seconds: epoch / minuteMs,
+      weather,
+      sky,
+      light: L,
+      cloud,
+      seaWind: weather === 'monsoon' ? 2.15 : weather === 'rain' ? 1.55 : 1,
+      weekend,
+      match,
+      surge,
+      delivery,
+      boundary,
+    };
   }
-  function tick(timestamp) {
-    request = 0;
-    if (document.hidden || !scene) return;
-    if (!last) last = timestamp;
-    const dt = (timestamp - last) / 1000;
-    if (dt >= 1 / 15 || dirty) {
-      if (state.playing) {
-        state.seconds += Math.min(dt, 0.25);
-        state.minutes += Math.min(dt, 0.25) * 0.24;
-      }
-      last = timestamp;
-      paint();
+  function updateTime() {
+    const stamp = Math.floor(epoch / minuteMs);
+    if (stamp === shownMinute) return;
+    shownMinute = stamp;
+    const m = minutesAt(epoch);
+    el('dateValue').textContent = dateFormat.format(epoch);
+    el('date').value = dateAt(epoch);
+    el('timeValue').textContent = timeFormat.format(epoch);
+    el('time').value = Math.floor(m);
+    el('time').setAttribute('aria-valuetext', timeFormat.format(epoch) + ' IST');
+    el('time').style.setProperty('--progress', (m / 1440) * 100 + '%');
+  }
+  function draw() {
+    const state = conditions(),
+      result = city.draw(state);
+    print(result.scene);
+    if (!lastAmbient || performance.now() - lastAmbient > 220 || !playing) {
+      ambient.drawImage(art, 0, 0, 120, 80);
+      lastAmbient = performance.now();
     }
-    if (state.playing) request = requestAnimationFrame(tick);
+    Object.assign(art.dataset, {
+      frame: ++frame,
+      vehicles: result.vehicles,
+      match: state.match,
+      weather: state.weather,
+      date: dateAt(epoch),
+      hour: (state.minutes / 60).toFixed(2),
+      epoch: Math.round(epoch),
+      speed,
+      direction,
+      skyPalette: sky,
+    });
+    updateTime();
+    el('loading').hidden = true;
+    el('immerse').disabled = false;
   }
-  function redraw() {
-    dirty = true;
-    if (!request && scene && !document.hidden) request = requestAnimationFrame(tick);
+  function invalidate() {
+    draw();
+  }
+  function tick(now) {
+    raf = 0;
+    if (document.hidden || !playing) return;
+    if (last === null) last = now;
+    const delta = (now - last) / 1000;
+    if (delta >= 1 / 24) {
+      epoch += Math.min(delta, 1) * minuteMs * speed * direction;
+      last = now;
+      draw();
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function wake() {
+    last = null;
+    if (playing && !document.hidden && !raf) raf = requestAnimationFrame(tick);
   }
   function togglePlay() {
-    state.playing = !state.playing;
-    last = 0;
-    updateUI();
-    redraw();
-  }
-  function choose(name) {
-    const preset = studies[name];
-    state.study = name;
-    state.minutes = preset.minute;
-    state.weather = preset.weather;
-    state.match = name === 'match';
-    state.seconds = 0;
-    state.surge = -1;
-    state.delivery = -1;
-    over = 0;
-    balls = 0;
-    runs = 0;
-    scene?.clearRipples();
-    last = 0;
-    weather.value = state.weather;
-    for (const b of studyButtons) b.setAttribute('aria-pressed', String(b.dataset.study === name));
-    el('caption').textContent = preset.caption;
-    el('action').firstChild.textContent = preset.action + ' ';
-    el('stadium-pin').hidden = !state.match;
-    speakScore();
-    updateUI();
-    redraw();
-  }
-  function action() {
-    if (!scene) return;
-    // A paused study can be advanced one interaction at a time.
-    if (state.study === 'match') {
-      if (balls === 6) {
-        over = (over + 1) % overs.length;
-        balls = 0;
-        runs = 0;
-        state.delivery = -1;
-      } else {
-        const result = overs[over][balls++];
-        runs += result;
-        state.delivery = result >= 4 ? state.seconds : -1;
-        if (!state.playing && result >= 4) state.seconds += 1.7;
-      }
-      speakScore();
-    } else if (state.study === 'monsoon') {
-      state.surge = state.seconds;
-      if (!state.playing) state.seconds += 0.9;
-    } else {
-      scene.ripple(402, 382, state.seconds);
-      if (!state.playing) state.seconds += 1.5;
+    playing = !playing;
+    transport();
+    draw();
+    if (playing) wake();
+    else {
+      cancelAnimationFrame(raf);
+      raf = 0;
     }
-    redraw();
   }
-  studyButtons.forEach((b) => b.addEventListener('click', () => choose(b.dataset.study)));
-  el('action').addEventListener('click', action);
-  el('stadium-pin').addEventListener('click', action);
-  art.addEventListener('click', (event) => {
-    if (!scene) return;
-    const box = art.getBoundingClientRect();
-    const x = ((event.clientX - box.left) / box.width) * BackBay.width;
-    const y = BackBay.top + ((event.clientY - box.top) / box.height) * BackBay.height;
-    if (scene.ripple(x, y, state.seconds)) {
-      if (!state.playing) state.seconds += 1.5;
-      redraw();
-    }
-  });
-  el('play').addEventListener('click', togglePlay);
-  controls.addEventListener('input', () => {
-    state.minutes = Math.floor(state.minutes / 1440) * 1440 + Number(controls.value);
-    updateUI();
-    redraw();
-  });
-  weather.addEventListener('change', () => {
-    state.weather = weather.value;
-    redraw();
-  });
-  function immerse(on) {
-    document.body.classList.toggle('immersed', on);
-    document.querySelectorAll('.mast,.title-row,.studies').forEach((node) => (node.inert = on));
-    el('view-tools').hidden = !on;
-    document.body.classList.remove('detail');
-    el('detail').setAttribute('aria-pressed', 'false');
-    el('detail').textContent = 'Inspect characters';
-    el('mount').removeAttribute('tabindex');
-    (on ? el('exit') : el('immerse')).focus();
+  function transport() {
+    const label = playing ? 'Pause animation' : 'Play animation';
+    el('play').setAttribute('aria-label', label);
+    el('play').title = label;
+    el('pauseIcon').hidden = !playing;
+    el('playIcon').hidden = playing;
+    el('reverse').setAttribute('aria-pressed', String(direction < 0));
+    document
+      .querySelectorAll('[data-speed]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.speed === speed)));
   }
-  el('detail').addEventListener('click', () => {
-    const detail = document.body.classList.toggle('detail'),
-      mount = el('mount');
-    el('detail').setAttribute('aria-pressed', String(detail));
-    el('detail').textContent = detail ? 'Fit whole print' : 'Inspect characters';
-    if (detail) {
-      mount.tabIndex = 0;
-      mount.scrollTo(
-        (mount.scrollWidth - mount.clientWidth) * 0.62,
-        (mount.scrollHeight - mount.clientHeight) * 0.5,
-      );
-      mount.focus({ preventScroll: true });
-    } else {
-      mount.removeAttribute('tabindex');
-      mount.scrollTo(0, 0);
+  function popover(id, on) {
+    el(id + 'Options').hidden = !on;
+    el(id).setAttribute('aria-expanded', String(on));
+  }
+  function showControls(show) {
+    hiddenControls = !show;
+    el('controls').hidden = !show;
+    el('leave').hidden = !immersed;
+    const t = el('controlsToggle');
+    t.setAttribute('aria-expanded', String(show));
+    t.textContent = show ? 'Hide controls' : 'Show controls';
+    t.setAttribute('aria-label', t.textContent);
+    t.title = t.textContent + ' (H)';
+    if (!show) {
+      popover('weather', false);
+      popover('sky', false);
+      t.focus({ preventScroll: true });
     }
+  }
+  function enter() {
+    immersed = true;
+    el('controlsToggle').hidden = false;
+    showControls(true);
+    el('immerse').setAttribute('tabindex', '-1');
+    el('immerse').setAttribute('aria-hidden', 'true');
+    document.body.classList.add('immersed');
+    el('leave').focus({ preventScroll: true });
+    SceneView.enter(invalidate, showControls);
+  }
+  function leave() {
+    immersed = false;
+    SceneView.leave();
+    el('controlsToggle').hidden = true;
+    document.body.classList.remove('immersed');
+    el('controls').hidden = true;
+    el('leave').hidden = true;
+    el('immerse').removeAttribute('tabindex');
+    el('immerse').removeAttribute('aria-hidden');
+    el('immerse').focus({ preventScroll: true });
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+    }
+  }
+  el('immerse').onclick = enter;
+  el('leave').onclick = leave;
+  el('controlsToggle').onclick = () => showControls(hiddenControls);
+  el('play').onclick = togglePlay;
+  el('reverse').onclick = () => {
+    direction *= -1;
+    transport();
+    draw();
+  };
+  document.querySelectorAll('[data-speed]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        speed = +b.dataset.speed;
+        transport();
+        draw();
+      }),
+  );
+  el('time').oninput = () => {
+    epoch = midnight(dateAt(epoch)) + +el('time').value * minuteMs;
+    last = null;
+    draw();
+  };
+  el('date').onchange = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(el('date').value)) return;
+    epoch = midnight(el('date').value) + minutesAt(epoch) * minuteMs;
+    last = null;
+    draw();
+  };
+  for (const id of ['sky', 'weather']) {
+    const other = id === 'sky' ? 'weather' : 'sky';
+    el(id).onclick = () => {
+      const open = el(id + 'Options').hidden;
+      popover(other, false);
+      popover(id, open);
+    };
+    document.querySelectorAll('[data-' + id + ']').forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (id === 'weather') {
+            weatherMode = b.dataset.weather;
+            el(id).title = 'Weather: ' + b.textContent;
+          } else {
+            sky = b.dataset.sky;
+            try {
+              localStorage.setItem('marine-drive-sky', sky);
+            } catch {}
+          }
+          document
+            .querySelectorAll('[data-' + id + ']')
+            .forEach((v) => v.setAttribute('aria-pressed', String(v === b)));
+          popover(id, false);
+          el(id).focus({ preventScroll: true });
+          draw();
+        }),
+    );
+  }
+  try {
+    const saved = localStorage.getItem('marine-drive-sky');
+    if (Object.hasOwn(palette, saved)) {
+      sky = saved;
+      document
+        .querySelectorAll('[data-sky]')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sky === sky)));
+    }
+  } catch {}
+  function interact(kind, x, y) {
+    if (kind === 'match') {
+      const date = dateAt(epoch),
+        { set } = events(date);
+      if (minutesAt(epoch) < set || minutesAt(epoch) >= 23 * 60)
+        epoch = midnight(date) + (set + 70) * minuteMs;
+      overrideMatch = date;
+      balls = (balls % 6) + 1;
+      delivery = epoch / minuteMs;
+      boundary = balls === 3 || balls === 6;
+      el('matchResult').textContent =
+        'Wankhede. Ball ' +
+        balls +
+        ' of six. ' +
+        ['Single.', 'Dot ball.', 'Four!', 'Two runs.', 'Dot ball.', 'Six!'][balls - 1];
+    } else if (kind === 'swell') {
+      surge = epoch / minuteMs;
+    } else if (!city.ripple(x, y, epoch / minuteMs)) return;
+    if (!playing) epoch += minuteMs * 1.1;
+    last = null;
+    draw();
+  }
+  let down = null;
+  el('surface').addEventListener('pointerdown', (e) => {
+    down = [e.clientX, e.clientY];
   });
-  el('immerse').addEventListener('click', () => immerse(true));
-  el('exit').addEventListener('click', () => immerse(false));
-  const notes = el('field-notes');
-  el('notes').addEventListener('click', () => notes.showModal());
-  el('close').addEventListener('click', () => notes.close());
-  document.addEventListener('keydown', (event) => {
-    if (notes.open) return;
-    if (event.key === 'Escape' && document.body.classList.contains('immersed')) immerse(false);
-    if (event.code === 'Space' && !event.repeat && (event.target === document.body || event.target === art)) {
-      event.preventDefault();
+  el('surface').addEventListener('pointerup', (e) => {
+    if (!immersed || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 7) {
+      down = null;
+      return;
+    }
+    down = null;
+    const box = art.getBoundingClientRect(),
+      layout = SceneView.layout(box.width, box.height, SceneView.mode() === 'cover', 1000, 562);
+    const pos = (art.style.objectPosition || '50% 50%').split(' ').map(parseFloat);
+    const x = ((e.clientX - box.left - ((box.width - layout.width) * pos[0]) / 100) * 1000) / layout.width;
+    const y =
+      B.top + ((e.clientY - box.top - ((box.height - layout.height) * pos[1]) / 100) * 562) / layout.height;
+    if (x < 0 || x > 1000 || y < B.top || y > B.top + B.height) return;
+    if (Math.abs(x - 767) < 58 && Math.abs(y - 240) < 14) interact('match');
+    else if (y > 259 && Math.abs(B.interpolate(B.coast, y, 1) - x) < 20 * MarineCity.scaleAt(y) + 3)
+      interact('swell');
+    else if (B.isWater(x, y)) interact('ripple', x, y);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!immersed) return;
+    if (e.key === 'Escape') {
+      leave();
+      return;
+    }
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    const key = e.key.toLowerCase();
+    if (key === 'h') {
+      e.preventDefault();
+      showControls(hiddenControls);
+    } else if (e.code === 'Space' && document.activeElement.tagName !== 'BUTTON') {
+      e.preventDefault();
       togglePlay();
-    }
-  });
-  reduced.addEventListener('change', (event) => {
-    if (event.matches && state.playing) togglePlay();
+    } else if (key === 'm') interact('match');
+    else if (key === 's') interact('swell');
+    else if (key === 'r') interact('ripple', 350, 381);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      cancelAnimationFrame(request);
-      request = 0;
-    } else {
-      last = 0;
-      redraw();
+    cancelAnimationFrame(raf);
+    raf = 0;
+    if (!document.hidden) {
+      draw();
+      wake();
     }
   });
-  choose('necklace');
-  const photo = new Image();
-  photo.onload = () => {
-    const columns = window.innerWidth < 600 ? 320 : 480;
-    const rows = Math.round(((columns * BackBay.height) / BackBay.width) * 0.6);
-    scene = createMarineScene(photo, columns, rows);
-    print = createMarinePrint(art, columns, rows);
-    new ResizeObserver(redraw).observe(el('picture'));
-    paint();
-    el('loading').hidden = true;
-    redraw();
-  };
-  photo.onerror = () => {
-    el('loading').textContent = 'The waterfront image could not load. Reload to try again.';
-  };
-  photo.src = 'back-bay.webp';
+  reduced.addEventListener('change', (e) => {
+    if (e.matches && playing) togglePlay();
+  });
+  new ResizeObserver(() => {
+    lastAmbient = 0;
+    draw();
+  }).observe(el('surface'));
+  transport();
+  draw();
+  wake();
 })();

@@ -35,15 +35,17 @@ Built with **vanilla JavaScript, Canvas 2D, and WebGL**. No frontend framework o
 
 ### 02 · Marine Drive, Mumbai
 
-A view north from the Air India Building at Nariman Point. The broad curve of Back Bay holds three interactive studies.
+A drawn aerial view north from Nariman Point. The skyline, Art Deco façades, rooftop tanks, stadiums and curved roadway are built from geometry. The sky, sea and street are animated before each frame is printed in characters.
 
 [![Marine Drive at dusk, rendered in characters](docs/images/marine-drive.webp)](https://aryamandarda.com/ascii-art/mumbai/)
 
-- **Queen’s Necklace** opens at 18:48 IST. The lamps follow the promenade, throwing broken reflections across the water. Tap the bay to send out rings.
-- **Monsoon swell** brings slanting rain and breakers. Send a swell along the tetrapods, or scrub the clock to see the waterline shift with the simulated tide.
-- **Match night** lights Wankhede in the middle distance. Click the stadium or choose **Bowl a ball** to play a six-ball over. Boundaries light up the stands.
+**Immerse** opens the same controls used in Times Square. The Mumbai clock starts ten minutes after sunset on the current local date. Compare 03:00, 09:00 and 18:30 to see how buses, taxis and walkers respond to the hour. Windows, headlights, the opposite shore and the Queen’s Necklace illuminate separately.
 
-[**Open Marine Drive**](https://aryamandarda.com/ascii-art/mumbai/) · [Source files](web/artworks/mumbai/) · [Photograph and license](docs/third-party-notices.md#marine-drive)
+Boats throw wakes across the bay. Tap the water for ripples or tap the tetrapods to send a swell along the wall. Natural weather follows the season. **Monsoon** in the weather menu brings heavier rain, umbrellas and sea spray.
+
+On simulated match evenings Wankhede lights up behind the boulevard. Tap the stadium to start a match or bowl the next ball. With the artwork immersed, **M** plays a delivery, **S** sends a swell and **R** makes a ripple. **H** hides the controls. Each city has its own like count.
+
+[**Open Marine Drive**](https://aryamandarda.com/ascii-art/mumbai/) · [Source files](web/artworks/mumbai/) · [Composition reference](docs/third-party-notices.md#marine-drive)
 
 ## Explore Times Square
 

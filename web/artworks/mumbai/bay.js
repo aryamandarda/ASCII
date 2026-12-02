@@ -1,8 +1,8 @@
 // Coordinates follow the photograph at 1000 px wide, before cropping the upper sky.
 window.BackBay = (() => {
   const width = 1000,
-    top = 100,
-    height = 464;
+    top = 55,
+    height = 562;
   const clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n));
   const mix = (a, b, k) => a + (b - a) * k;
   const blend = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
@@ -54,6 +54,9 @@ window.BackBay = (() => {
     [445, 526],
     [410, 550],
     [386, 564],
+    [348, 590],
+    [301, 620],
+    [236, 660],
   ];
   const wall = [
     [0, 211],
@@ -82,6 +85,9 @@ window.BackBay = (() => {
     [469, 530],
     [437, 553],
     [419, 566],
+    [385, 590],
+    [343, 620],
+    [283, 660],
   ];
   function interpolate(points, value, axis) {
     let i = 1;
@@ -145,14 +151,6 @@ window.BackBay = (() => {
     const phase = ((minutes - 166) * Math.PI * 2) / 745;
     return { height: (1 + Math.sin(phase)) / 2, rising: Math.cos(phase) > 0 };
   }
-  function coastPoint(t) {
-    // Distance grows toward the camera, so lamps and traffic spread apart.
-    const u = Math.expm1(t * 3.5) / Math.expm1(3.5);
-    const pos = u * (wall.length - 1),
-      i = Math.min(wall.length - 2, Math.floor(pos)),
-      k = pos - i;
-    return [mix(wall[i][0], wall[i + 1][0], k), mix(wall[i][1], wall[i + 1][1], k)];
-  }
   return {
     width,
     top,
@@ -168,7 +166,6 @@ window.BackBay = (() => {
     seaPath,
     coast,
     wall,
-    coastPoint,
     lightAt,
     tideAt,
     interpolate,

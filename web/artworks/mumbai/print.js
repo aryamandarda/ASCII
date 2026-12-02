@@ -27,7 +27,18 @@ window.createMarinePrint = function (canvas, columns, rows) {
   // Filter the character grid at the actual display size. Direct CSS downscaling
   // can turn closely spaced strokes into broad stripes on a small screen.
   function present(source) {
-    const width = Math.min(printWidth, Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio)));
+    const width = Math.min(
+      printWidth,
+      Math.max(
+        1,
+        Math.round(
+          (SceneView.mode() === 'cover'
+            ? Math.max(canvas.clientWidth, (canvas.clientHeight * printWidth) / printHeight)
+            : Math.min(canvas.clientWidth, (canvas.clientHeight * printWidth) / printHeight)) *
+            devicePixelRatio,
+        ),
+      ),
+    );
     const height = Math.max(1, Math.round((width * printHeight) / printWidth));
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;

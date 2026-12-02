@@ -44,7 +44,8 @@ export default {
     const url=new URL(request.url);
     const artwork = /^\/ascii-art\/(nyc|mumbai)(?:\/|$)/.exec(url.pathname)?.[1];
     const artworkPrefix = artwork && '/ascii-art/' + artwork;
-    const artworkAPI = '/ascii-art/nyc/api/likes';
+    const artworkAPI = artworkPrefix && artworkPrefix + '/api/likes';
+    const likesArtwork = url.pathname === artworkAPI ? artwork : /^\/api\/likes\/(nyc|mumbai)$/.exec(url.pathname)?.[1];
     const legacyPrefix = '/projects/ASCII/nyc/';
     if(url.pathname.startsWith(legacyPrefix)){
       url.pathname='/ascii-art/nyc/'+url.pathname.slice(legacyPrefix.length);
@@ -67,7 +68,7 @@ export default {
       response.headers.set('X-Artwork-Version', env.CF_VERSION_METADATA.id);
       return response;
     }
-    if(url.pathname!=='/api/likes/nyc' && url.pathname!==artworkAPI) {
+    if(!likesArtwork) {
       if(url.pathname.startsWith('/api/'))return json({error:'Not found'},404);
       return env.ASSETS.fetch(request);
     }
@@ -79,12 +80,12 @@ export default {
       if(!visitor)return json({error:'Enable cookies to like this artwork'},409);
       if(!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'JSON required'},415);
       let liked;try{liked=await readVote(request)}catch{return json({error:'Invalid vote'},400)}
-      try{return json(await env.ARTWORK_LIKES.getByName('nyc').setLike(visitor,liked))}
+      try{return json(await env.ARTWORK_LIKES.getByName(likesArtwork).setLike(visitor,liked))}
       catch{console.error(JSON.stringify({event:'likes_write_failed'}));return json({error:'Likes temporarily unavailable'},503)}
     }
     const id=visitor||crypto.randomUUID();
     try {
-      const state=await env.ARTWORK_LIKES.getByName('nyc').snapshot(id);
+      const state=await env.ARTWORK_LIKES.getByName(likesArtwork).snapshot(id);
       return json(state,200,visitor?{}:{'Set-Cookie':`${cookieName}=${id}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${url.protocol==='https:'?'; Secure':''}`});
     } catch {console.error(JSON.stringify({event:'likes_read_failed'}));return json({error:'Likes temporarily unavailable'},503)}
   }

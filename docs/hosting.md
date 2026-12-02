@@ -13,7 +13,7 @@ aryamandarda.com/ascii-art/mumbai
 aryamandarda.com/ascii-art/mumbai/*
 ```
 
-Each bare city path redirects to its trailing slash. The Worker serves each scene and its assets from the corresponding folder under `web/artworks/`. Times Square also has a like service at `/ascii-art/nyc/api/likes`. Old `/projects/ASCII/nyc/` links redirect to the canonical artwork path. `/api/likes/nyc` remains compatible while the root is still hosted by this Worker.
+Each bare city path redirects to its trailing slash. The Worker serves each scene and its assets from the corresponding folder under `web/artworks/`. Each city has a separate like count at `/ascii-art/<city>/api/likes`. Old `/projects/ASCII/nyc/` links redirect to the canonical artwork path. `/api/likes/nyc` remains compatible while the root is still hosted by this Worker.
 
 `workers_dev: false` and `preview_urls: false` disable the production Worker's alternative `workers.dev` addresses, including version previews. This setting belongs in source control so a later deployment does not re-enable them.
 

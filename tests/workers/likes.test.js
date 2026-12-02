@@ -62,9 +62,24 @@ test('Marine Drive opens on its own route and can load its shared character rend
   const page = await exports.default.fetch(base + '/');
   expect(page.status).toBe(200);
   expect(await page.text()).toContain('Marine Drive, Mumbai');
-  for (const [file,type] of [['back-bay.webp','image/webp'],['gallery.js','javascript'],['../nyc/character-gpu.js','javascript']]) {
+  for (const [file,type] of [['architecture.js','javascript'],['gallery.js','javascript'],['../nyc/style.css','text/css'],['../nyc/character-gpu.js','javascript']]) {
     const asset = await exports.default.fetch(new URL(file, base + '/'));
     expect(asset.status).toBe(200);
     expect(asset.headers.get('content-type')).toContain(type);
   }
+});
+
+test('a Marine Drive vote changes only its own artwork count', async () => {
+  const base = 'https://example.com/ascii-art/mumbai/api/likes';
+  const first = await exports.default.fetch(base);
+  const cookie = first.headers.get('set-cookie').split(';')[0];
+  const before = await first.json();
+  const nycBefore = await (await get(cookie)).json();
+  const response = await exports.default.fetch(base, {
+    method: 'POST',
+    headers: {Cookie:cookie, Origin:'https://example.com', 'Content-Type':'application/json'},
+    body: JSON.stringify({liked:true})
+  });
+  expect(await response.json()).toEqual({count:before.count+1, liked:true});
+  expect(await (await get(cookie)).json()).toEqual(nycBefore);
 });
