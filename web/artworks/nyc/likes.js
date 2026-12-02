@@ -1,12 +1,14 @@
 (() => {
   const button=document.getElementById('like'),count=document.getElementById('likeCount');
   let liked=false,busy=false,loaded=false,lastRead=0;
-  const endpoint=location.pathname.startsWith('/ascii-art/nyc')?'/ascii-art/nyc/api/likes':'/api/likes/nyc';
+  const artwork=button.dataset?.artwork || 'nyc', title=button.dataset?.title || 'Times Square';
+  if(location.protocol==='file:'){button.title='Likes are available in the online artwork';button.disabled=true;return;}
+  const endpoint=location.pathname.startsWith('/ascii-art/'+artwork)?'/ascii-art/'+artwork+'/api/likes':'/api/likes/'+artwork;
   const compact=new Intl.NumberFormat(undefined,{notation:'compact',maximumFractionDigits:1});
   function render(data){
     if(!Number.isSafeInteger(data.count)||data.count<0||typeof data.liked!=='boolean')throw new Error('Invalid likes response');
     liked=data.liked;loaded=true;count.textContent=compact.format(data.count);count.title=data.count.toLocaleString()+' likes';
-    button.setAttribute('aria-pressed',String(liked));button.setAttribute('aria-label',(liked?'Unlike':'Like')+' Times Square, '+data.count.toLocaleString()+' likes');
+    button.setAttribute('aria-pressed',String(liked));button.setAttribute('aria-label',(liked?'Unlike':'Like')+' '+title+', '+data.count.toLocaleString()+' likes');
     button.title=liked?'Unlike':'Like';
   }
   async function request(options){

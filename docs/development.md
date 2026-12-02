@@ -4,7 +4,7 @@ The artwork is static. Shared likes use the Worker in `server/index.js` and one 
 
 For the complete app including persisted local likes, run `npm ci` and `npm run dev:worker`. Run `npm run test:worker` for Workers-runtime tests of concurrent likes, retry deduplication, unlike, cookie state, input rejection, and asset routing. `npm test` runs the existing artwork checks. Plain static/offline previews show an unavailable count and keep the artwork usable.
 
-The public endpoint is `/ascii-art/nyc/api/likes`; `/api/likes/nyc` remains compatible. Only a random browser ID is stored with each active like; no IP address, name, or email is stored in the counter. Cookie expiry is one year. This is a lightweight reaction counter, not an identity or bot-verification system. Production data persists across code deployments.
+The public like endpoints are `/ascii-art/nyc/api/likes` and `/ascii-art/mumbai/api/likes`. Local development also accepts `/api/likes/<city>`. Only a random browser ID is stored with each active like; no IP address, name, or email is stored in the counter. Cookie expiry is one year. This is a lightweight reaction counter, not an identity or bot-verification system. Production data persists across code deployments.
 
 Serve `web` with an HTTP server, for example:
 
@@ -53,3 +53,11 @@ The contents of `.openai` belong to the private ChatGPT preview and are intentio
 ## Media
 
 The current renderer uses the included image sheets for deterministic billboard animation. Original motion clips and preparation scripts are retained for reproducibility. Run the preparation scripts only when changing the creatives. Media credit and SunCalc's license are retained with the artwork.
+
+## Reviewing a Marine Drive revision
+
+Compare the opening frame with the first Mumbai print and Times Square at the same display width. Inspect the nearest rounded apartment block, the clipped Brabourne grandstand and the distant roofline at full size. The foreground balconies should resolve into deep openings and sunlit bands. The towers on the far bank should retain their individual silhouettes through the haze.
+
+Play at normal speed and follow one red bus through the bend. Inspect several successive frames where it passes a tree or a car in the next lane. Scrub between 03:00, 09:00 and 18:30 IST to compare gaps and direction. Review clear daylight, monsoon surf and match night on a phone as well as a desktop. Repeat the affected view after a visual change.
+
+The Marine Drive tests exercise the same travel clock and body outlines used to draw each car. They check movement through midnight and weekday changes, vehicles entering and leaving the road, and clearance across lanes.

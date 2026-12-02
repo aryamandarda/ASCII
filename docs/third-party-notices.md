@@ -9,3 +9,7 @@ The included photograph, billboard imagery and campaign motion retain the rights
 - SunCalc by Vladimir Agafonkin: BSD licensed. The full notice is in `../web/artworks/nyc/vendor/SUNCALC-LICENSE`.
 
 Additional context and reference links are in `../web/artworks/nyc/art-notes.md` and `crowd-calibration.md`.
+
+## Marine Drive
+
+Arun Viswam’s [Marine Drive, Mumbai, India](https://commons.wikimedia.org/wiki/File:Marine_Drive,_Mumbai,_India.jpg), photographed from the Air India Building on 24 May 2014, is the reference for the shoreline, rooftop plans and skyline. The distant-shore drawing also traces facade edges and ledges from the photograph. The scene reconstructs the view in code with drawn architecture, water, vehicles and lights. The reference and the resulting character prints are shared under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
